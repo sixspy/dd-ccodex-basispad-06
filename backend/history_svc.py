@@ -33,5 +33,12 @@ def timeline(user=Depends(current_user)):
             "SELECT id, code, status, created_at, 'liq' AS kind FROM liquidation_queue ORDER BY id DESC LIMIT 20"
         ).fetchall():
             events.append(dict(r))
+        # basispad-06：风控审批落时间线，仅正式已决事件，影子草案不冒充正式记录
+        for r in conn.execute(
+            "SELECT id, code, status, decided_at AS created_at, requested_by, approved_by,"
+            " 'risk_request' AS kind, action FROM risk_requests"
+            " WHERE status IN ('approved','rejected') ORDER BY id DESC LIMIT 20"
+        ).fetchall():
+            events.append(dict(r))
         events.sort(key=lambda x: x.get("created_at") or 0, reverse=True)
         return events[:80]

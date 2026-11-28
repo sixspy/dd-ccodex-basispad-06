@@ -1,5 +1,5 @@
 window.DashboardView = {
-  props: ["summary"],
+  props: ["summary", "sleeves", "shadows"],
   template: `
   <div>
     <div class="panel">
@@ -13,14 +13,23 @@ window.DashboardView = {
     <div class="panel">
       <h3>产品骨架</h3>
       <p class="meta">量化纸面台按永续标的与策略簿下单撮合，资金费率与标记价同源入账，结算封批与强平队列互锁。</p>
+      <p class="meta">解冻双人：自批仅落影子草案，正式簿保持 frozen；审批人≠申请人原子批准后才 active。</p>
     </div>
   </div>`,
   computed: {
+    pendingShadows() {
+      return (this.shadows || []).filter((s) => !s.consumed).length;
+    },
+    frozenSleeves() {
+      return (this.sleeves || []).filter((s) => s.status === "frozen").length;
+    },
     cards() {
       const s = this.summary || {};
       return [
         { label: "活跃标的", value: s.instruments ?? "-" },
-        { label: "活跃策略簿", value: s.active_sleeves ?? "-" },
+        { label: "活跃策略簿(正式)", value: s.active_sleeves ?? "-" },
+        { label: "冻结策略簿", value: this.frozenSleeves },
+        { label: "待第二签影子草案", value: this.pendingShadows },
         { label: "未完成委托", value: s.open_tickets ?? "-" },
         { label: "成交笔数", value: s.fills ?? "-" },
         { label: "强平排队", value: s.queued_liquidations ?? "-" },

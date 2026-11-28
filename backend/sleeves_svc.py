@@ -105,6 +105,10 @@ def patch_sleeve(sid: int, body: SleevePatch, user=Depends(require_roles("admin"
             data[k] = v
         if data["status"] not in SLEEVE_STATUSES:
             raise HTTPException(400, "非法状态")
+        # basispad-06：frozen -> active 是解冻动作，禁止 PATCH 单人旁路，
+        # 必须走风控 unfreeze_sleeve 双人审批同事务落库。
+        if row["status"] == "frozen" and data["status"] == "active":
+            raise HTTPException(409, "冻结簿解冻须走风控双人审批，禁止 PATCH 单人改状态")
         conn.execute(
             "UPDATE sleeves SET title=?,status=?,max_gross_exposure=?,note=? WHERE id=?",
             (data["title"], data["status"], data["max_gross_exposure"], data["note"], sid),

@@ -24,9 +24,10 @@ PRODUCT_META = {
 
 def connect() -> sqlite3.Connection:
     DATA.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=5000")
     return conn
 
 
@@ -194,6 +195,17 @@ CREATE TABLE IF NOT EXISTS risk_requests(
   approved_by TEXT,
   created_at REAL NOT NULL,
   decided_at REAL
+);
+CREATE TABLE IF NOT EXISTS risk_shadow_approvals(
+  id INTEGER PRIMARY KEY,
+  request_id INTEGER NOT NULL REFERENCES risk_requests(id),
+  sleeve_id INTEGER NOT NULL REFERENCES sleeves(id),
+  action TEXT NOT NULL,
+  requested_by TEXT NOT NULL,
+  shadow_actor TEXT NOT NULL,
+  consumed INTEGER NOT NULL DEFAULT 0,
+  created_at REAL NOT NULL,
+  UNIQUE(request_id, shadow_actor)
 );
 CREATE TABLE IF NOT EXISTS wallets(
   id INTEGER PRIMARY KEY,

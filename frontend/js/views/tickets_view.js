@@ -1,10 +1,34 @@
 window.TicketsView = {
-  props: ["rows", "instruments", "sleeves"],
+  props: ["rows", "instruments", "sleeves", "shadows"],
   emits: ["refresh"],
   data() {
     return { form: { code: "", sleeve_id: "", instrument_id: "", side: "buy", order_type: "limit", price: "", qty: "", leverage: 5 }, err: "" };
   },
+  computed: {
+    sleeveMap() {
+      const m = {};
+      for (const s of this.sleeves || []) m[s.id] = s;
+      return m;
+    },
+    shadowSleeveIds() {
+      return new Set((this.shadows || []).filter((s) => !s.consumed).map((s) => s.sleeve_id));
+    }
+  },
   methods: {
+    sleeveTag(sleeveId) {
+      const s = this.sleeveMap[sleeveId];
+      if (!s) return "—";
+      if (s.status === "frozen") {
+        return this.shadowSleeveIds.has(sleeveId)
+          ? "frozen · 影子待签(不可撮合)"
+          : "frozen · 不可撮合";
+      }
+      return s.status;
+    },
+    sleeveClass(sleeveId) {
+      const s = this.sleeveMap[sleeveId];
+      return s && s.status === "active" ? "ok" : "warn";
+    },
     async submit() {
       this.err = "";
       try {
@@ -39,7 +63,7 @@ window.TicketsView = {
         <div><label>编码</label><input v-model="form.code" /></div>
         <div><label>策略簿</label>
           <select v-model="form.sleeve_id"><option value="">选择</option>
-            <option v-for="s in sleeves" :value="s.id">{{ s.code }}</option></select></div>
+            <option v-for="s in sleeves" :value="s.id">{{ s.code }}（{{ s.status }}）</option></select></div>
         <div><label>标的</label>
           <select v-model="form.instrument_id"><option value="">选择</option>
             <option v-for="i in instruments" :value="i.id">{{ i.symbol }}</option></select></div>
@@ -55,10 +79,12 @@ window.TicketsView = {
     <div class="panel">
       <h3>委托列表</h3>
       <table>
-        <thead><tr><th>编码</th><th>簿</th><th>标的</th><th>方向</th><th>价格</th><th>数量</th><th>已成</th><th>状态</th><th>操作</th></tr></thead>
+        <thead><tr><th>编码</th><th>簿状态</th><th>标的</th><th>方向</th><th>价格</th><th>数量</th><th>已成</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="r in rows" :key="r.id">
-            <td>{{ r.code }}</td><td>{{ r.sleeve_id }}</td><td>{{ r.instrument_id }}</td>
+            <td>{{ r.code }}</td>
+            <td><span class="tag" :class="sleeveClass(r.sleeve_id)">{{ sleeveTag(r.sleeve_id) }}</span></td>
+            <td>{{ r.instrument_id }}</td>
             <td>{{ r.side }}</td><td>{{ r.price }}</td><td>{{ r.qty }}</td><td>{{ r.filled_qty }}</td>
             <td>{{ r.status }}</td>
             <td>
@@ -68,6 +94,10 @@ window.TicketsView = {
           </tr>
         </tbody>
       </table>
+      <p class="meta" style="margin-top:8px">
+        冻结簿（含仅有影子解冻草案者）后端撮合一律拒单；影子草案不是解冻，不亮可撮合绿灯。
+      </p>
     </div>
   </div>`
 };
+
